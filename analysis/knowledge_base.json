@@ -124,12 +124,12 @@
       "role": "operand/index used in command handlers"
     },
     "D8F9": {
-      "role": "key/OSD event handshake byte. High nibble selects path (0/1/2/3); low nibble selects phase (0/1/3/F). Only firmware high-nibble write is 3:C109 (forces 0x20); no direct writer sets high nibble 1 or 3.",
+      "role": "key/OSD event handshake byte. High nibble selects path (0/1/2/3); low nibble selects phase (1/2/3/F). Firmware writers cover all high-nibble values: 0:F4C2 clears it, 3:C109 sets 2 (ORL 0x20), 3:C146 sets 1 (ORL 0x10), 3:C177 sets 3 (ORL 0x30). 3:C146/3:C177 reuse DPTR=#D8F9 left by helper 3:C182, then 3:C17A ORs 0x0F.",
       "direct_writers": [
         "0:F4C2 (clear high nibble)",
         "0:F4CE (set low 1/2)",
         "3:C109 (force high 2)",
-        "3:C17A (set low F)",
+        "3:C17A (set low F)", "3:C146 (set high nibble 1 via ORL 0x10)", "3:C177 (set high nibble 3 via ORL 0x30)",
         "3:F35C",
         "4:B605",
         "4:CB2A",
@@ -146,6 +146,9 @@
         "4:8E67",
         "7:ECF0"
       ]
+    },
+    "D842": {
+      "role": "bank-3 flag byte. Bit0 is returned by 3:A98D case R7=0 (3:A9FC) and read via 0:F4A1 -> 0:0FF4 to select D8F9 low nibble 2 (R7==1) or 1. Writer 3:8AA4..3:8AB4 sets bit0 = (R5 != 0); 3:8C09..3:8C10 writes the low nibble."
     },
     "D8FA": {
       "role": "key/OSD handshake byte tested/modified by bank-3 state machine (bits 5/6); read by 3:E66B, 3:EAE1, 3:F346 and 7:ED02"
@@ -252,11 +255,19 @@
     "18:D6B2": "D183 bit check",
     "18:D6BE": "CFD2 zero bypass",
     "18:D6D3": "DDC/CI-like command family (01 03 07 0C F3)",
-    "0:F4A1": "common step; clears D8F9 high nibble, sets low nibble 1/2, sets D904 high nibble 5",
+          "0:F4A1": "common step; clears D8F9 high nibble, calls 0:0FF4 (bank 3 3:A98D, R7=0 -> D842 bit0), sets low nibble 02 if R7==1 else 01, sets D904 high nibble 5",
     "0:F77C": "common polling loop: LCALL F4A1, then bank-3 C098 via stub 0:0F7C",
     "0:0F7C": "common stub -> 3:C098 (MOV DPTR,#C098; LJMP 0BA9)",
     "0:0BA9": "cross-bank call helper; LJMP 0:500C selects bank 3",
-    "3:C098": "reads D8F9 low nibble and D8FA/D904/D905; emits event codes 0..12 to 3:A4F7",
+          "3:C098": "reads D8F9 low nibble and D8FA/D904/D905; low 1 -> D905 events 3/6/8/9; low 3 -> D8FA events 7/10; low 2 -> high-nibble switch (0 event 2, 1 events 0/1, 2 events 11/12, 3 event 5); emits event codes 0..12 to 3:A4F7",
+      "0:0FF4": "stub 90 A9 8D 02 0B A9: DPTR=#A98D then LJMP 0:0BA9 -> 0:500C -> bank 3 3:A98D with R7 unchanged",
+      "3:A98D": "switch on R7 (0..0x1E); case R7=0 at 3:A9FC reads D842 bit0 (RRC/CLR A/RLC -> R6); all paths exit 3:AAF1 MOV R7,0x06; RET",
+      "3:C182": "calls 3:A4F7 with event R7, then MOV DPTR,#D8F9; MOVX A,@DPTR; ANL A,#0F; RET; leaves DPTR=#D8F9 and A=D8F9 low nibble",
+      "3:C146": "ORL A,#0x10; MOVX @DPTR,A after 3:C182: writes D8F9 high nibble 1 preserving low nibble; then SJMP 3:C17A (OR low nibble 0F)",
+      "3:C177": "ORL A,#0x30; MOVX @DPTR,A after 3:C182: writes D8F9 high nibble 3 preserving low nibble; then falls into 3:C17A (OR low nibble 0F)",
+      "3:C109": "reads D8F9, preserves low nibble, ORL 0x20 -> high nibble 2; falls into 3:C17A",
+      "3:C17A": "reads D8F9, ORL 0x0F (low nibble F), writes, RET",
+      "3:8AA4": "D842 bit0 setter case: reads D842, ANL #FE, ORL with (R5 != 0), writes back at 3:8AAC..3:8AB4",
     "3:A4F7": "stores event code R7 to C500; codes >= 0x0D return; 13-entry LJMP table at 3:A50B",
     "3:A50B": "bank-3 event jump table (13 entries, event codes 0..12)",
     "3:A631": "event-code 4 handler; RET (no bank-9 call)",
@@ -336,7 +347,7 @@
     "Inbound framing/acceptance details beyond the byte-verified length gate",
     "Runtime value and origin of D180/C68A/D8FE",
     "Whether any external command reaches bank-12 command handlers",
-    "Physical source of D8F9 high nibble 1/3 that feeds 3:C098 -> 3:A4F7 -> 9:D45C; no direct firmware writer found",
+    "Physical input origin of menu state 3:C098: what sets D842 bit0 (returned by 3:A98D case 0 via 0:F4A1 -> 0:0FF4; writer 3:8AA4 sets it from R5 != 0) and the D905/D8FA bits; D8F9 high-nibble 1/3 writers are now found at 3:C146/3:C177",
     "End-to-end validation/checksum of receive frames (none inbound)",
     "Whether bank-19 0x80A4 path (C501==0x20) connects to external USB"
   ],
@@ -572,9 +583,9 @@
     }
   },
   "menu_event_chain": {
-    "summary": "Bank-3 state machine 3:C098 -> 3:A4F7 -> 9:D45C reaches bank-9 action rows 23/24 during traversal; physical source of D8F9 high nibble 1/3 remains open.",
+    "summary": "Bank-3 state machine 3:C098 -> 3:A4F7 -> 9:D45C reaches bank-9 action rows 23/24 during traversal. All D8F9 high-nibble values have firmware writers (1 at 3:C146, 3 at 3:C177); physical input gate D842 bit0 and D905/D8FA origin remain open.",
     "entry_stub": "0:0F7C = 90 C0 98 02 0B A9; 0:0BA9 -> 0:500C selects bank 3; caller 0:F787",
-    "common_step": "0:F4A1 clears D8F9 high nibble (90 D8 F9 E0 54 0F F0), calls 0:0FF4, sets D8F9 low nibble 02 if R7==1 else 01, sets D904 high nibble 5",
+    "common_step": "0:F4A1 clears D8F9 high nibble (90 D8 F9 E0 54 0F F0), calls 0:0FF4 -> 3:A98D case R7=0 -> D842 bit0, sets D8F9 low nibble 02 if R7==1 else 01, sets D904 high nibble 5",
     "state_machine": {
       "address": "3:C098",
       "inputs": [
@@ -586,11 +597,12 @@
       "event_sources": {
         "D8F9_low_1": "events 3/6/8/9 from D905 bits after clearing bit 3",
         "D8F9_low_3": "events 7/10 from D8FA after clearing bit 5",
-        "D8F9_low_0_high_0": "event 2",
-        "D8F9_low_0_high_1": "event 0 or 1 via 3:FE7A carry",
-        "D8F9_low_0_high_2": "event 11/12 or no event via D904 and D8FA",
-        "D8F9_low_0_high_3": "event 5",
-        "other": "no event; 3:C109 sets high nibble 2; 3:C17A sets low nibble F"
+        "D8F9_low_2_high_0": "event 2",
+        "D8F9_low_2_high_1": "event 0 or 1 via 3:FE7A carry",
+        "D8F9_low_2_high_2": "event 11/12 or no event via D904 and D8FA",
+        "D8F9_low_2_high_3": "event 5",
+        "other": "no event; 3:C109 sets high nibble 2; 3:C17A sets low nibble F",
+        "high_nibble_writers": { "0": "0:F4C2 clears high nibble", "1": "3:C146 ORL 0x10 (DPTR left at D8F9 by 3:C182)", "2": "3:C109 ORL 0x20", "3": "3:C177 ORL 0x30 (DPTR left at D8F9 by 3:C182)" }
       }
     },
     "event_dispatch": {
@@ -612,7 +624,7 @@
     },
     "limits": [
       "Traversal invokes 9:A14C/9:A1C0 during enumeration; it does not write D12D and does not prove a user selection.",
-      "No direct firmware writer sets D8F9 high nibble 1 or 3; hardware or indirect source is open.",
+      "D8F9 high-nibble 1/3 writers are 3:C146 and 3:C177 inside the state machine; they reuse DPTR=#D8F9 from 3:C182 and then 3:C17A sets low nibble 0F. 0:F4A1 clears the high nibble before each 3:C098 call, so high-nibble 1/3 branches need a separate path that sets low nibble 2 without clearing it.",
       "0:510F ISR reads D8F9 high nibble 1/3 and calls bank-12 FD5E/FD73, but does not write D8F9.",
       "CFDA=03 command 0x55 handler 12:650D has no reachable C500/D8F9 write."
     ]

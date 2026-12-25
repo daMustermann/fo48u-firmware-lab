@@ -431,5 +431,69 @@
       "verdict": "FAIL for flashing: physical selection, end-to-end patched transport, cave ownership, global stack, boot checks and recovery remain open",
       "standard_code_labels_source": "https://www.ddcutil.com/vcpinfo_output/"
     }
+  },
+  "emulation": {
+    "tool": "analysis/emu8051.py: standard 8051 instructions, no hardware model",
+    "verifier": "analysis/verify_emulation.py (loads the stock image through build_custom.load_source())",
+    "bank_model": {
+      "shared_code_end": "0:536C",
+      "bank_latch": "IRAM 0x52",
+      "selector": "XDATA FFFF",
+      "switch_routine": "0:507E",
+      "switch_first_opcode": "C8 (XCH A,R0)"
+    },
+    "cross_bank_call": {
+      "thunk": "0:2DB2",
+      "target": "12:539D",
+      "callers_executed": [
+        5,
+        18
+      ],
+      "result": "target bank entered; caller bank and latch restored"
+    },
+    "command_handlers": [
+      {
+        "handler": "12:68A9",
+        "condition": "XDATA CFDE == 02",
+        "effect": "D12D |= 01",
+        "cfde_tested": [
+          0,
+          1,
+          2,
+          3,
+          255
+        ]
+      },
+      {
+        "handler": "12:68B9",
+        "condition": "XDATA CFDE == 02",
+        "effect": "D12D |= 02",
+        "cfde_tested": [
+          0,
+          1,
+          2,
+          3,
+          255
+        ]
+      }
+    ],
+    "service_menu_items": {
+      "dispatcher": "9:97DB",
+      "table": "9:97F0",
+      "entries": {
+        "23": "9:9835 -> 9:A14C",
+        "24": "9:9838 -> 9:A1C0"
+      },
+      "effect": "item 23 writes XDATA 0BAD only; item 24 writes XDATA 0BAE only; D12D unchanged",
+      "other_write": "XDATA 00F1 through @Ri with P2 = 00; meaning not interpreted"
+    },
+    "scheduler_rollover": {
+      "routine": "13:CA7B",
+      "minutes": "XDATA D13F",
+      "hour_increment": "13:CA84 (D13E, carry into D13D)",
+      "apcs_compare": "13:CAA8 (04)",
+      "result": "at 3C minutes one hour is added; D12D bit 0 is set when the hours since D12E:D12F then reach 04"
+    },
+    "limits": "chosen memory contents, no hardware; not a monitor simulation; no runtime state established"
   }
 }

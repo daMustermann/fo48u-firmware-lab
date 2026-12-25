@@ -21,6 +21,11 @@
 | Candidate incoming buffer writer | **Verified in bytes; route open** | Conditional bank-13 `CFD8` buffer, `FF24` seed, `FF25`/`FE89` feed and indirect `0:36CF` XDATA writer; its connection to the bank-18 caller is open |
 | Manual joystick selection | **Open** | Actual user-event path to APCS/AOCS not demonstrated |
 | ASC auto-dimming | **Documented** | Manual documents 10-min 50% dim and 15-min screensaver; not a verified firmware patch target |
+| Offline execution of stock routines | **Executed in an emulator; hardware unverified** | `python -B analysis/verify_emulation.py` runs unmodified code of the stock image (standard instructions, no hardware model) and compares with the byte findings. See [Execution of stock routines](analysis/README.md#execution-of-stock-routines). |
+| Cross-bank call | **Executed offline** | Thunk `0:2DB2` enters `12:539D` and returns with the caller's bank and latch (internal RAM `0x52`) restored, from banks 5 and 18. |
+| APCS/AOCS command handlers | **Executed offline** | `12:68A9` / `12:68B9` set the matching bit of `D12D` only for operand `CFDE == 02`. |
+| Service-menu items 23/24 | **Executed offline** | `9:97DB` reaches `9:A14C` / `9:A1C0`; they change `0BAD` / `0BAE` only, never `D12D`. |
+| Minute and hour rollover | **Executed offline** | `13:CA7B` adds an hour at `3C` minutes; the request bit follows when elapsed hours reach `04` (`13:CAA8`). |
 
 The observations are specific to the hash-identified binary. Static analysis alone cannot establish a reliable manual refresh procedure.
 
@@ -699,3 +704,13 @@ AOCS (1500 h threshold) may not produce a visible action on panels below the deg
 ## XDATA 0xD618
 
 nalysis/xref_xdata.py 0xD618 finds 18+ direct reads and no direct writer. D618 is likely hardware-mapped or updated through indirect paths.
+
+## Offline execution of stock routines (2026-12-24)
+
+A small 8051 emulator (`analysis/emu8051.py`) now executes unmodified routines of
+the stock image; `python -B analysis/verify_emulation.py` compares the outcome with
+the byte-level findings: the cross-bank call, the APCS/AOCS command handlers,
+the service-menu items 23/24 and the minute/hour rollover with its 4-hour
+comparison. The emulator models no hardware and runs with memory contents chosen
+by the check, so these results describe the stock instructions, not a powered
+monitor. No release verdict changes.

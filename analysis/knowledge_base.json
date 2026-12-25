@@ -538,5 +538,59 @@
     "write_geometry": "type 2, 31-bank stock image: device banks 0x20..0x3E = bytes 0x200000..0x3EFFFF; no erase/program/CRC step addresses a bank below 0x20",
     "device_sent": "nothing; static analysis of vendor files only",
     "limits": "device meaning of every register including F4=EE F5=02 unverified; execution region during and after the flow unknown; not a flash procedure or recommendation"
+  },
+  "f06_crossref": {
+    "note": "Cross-reference of panel_protection and command_table sites against an F06 image. No F06 binary is bundled (CONTRIBUTING.md). Reproduce with analysis/verify_f06_crossref.py.",
+    "reference_f06_identification": {
+      "size": 2031616,
+      "sha256": "3ac6f4c0fdd70b506f8bcd3497cb8f9d115d425af4cf999a5997b802802bf1fc",
+      "md5": "12acc987c96e7c410356dc526d94577d",
+      "internal_version_string_offset": "0xB9A3C",
+      "internal_version_string": "F06     20220525",
+      "public_f06_changelog_date_mismatch": "Gigabyte's public F06 download is dated 2022-09-07 (Aim Stabilizer flicker fix); this image's internal date is 2022-05-25. Provenance unresolved."
+    },
+    "sites": {
+      "panel_protection.APCS": {
+        "f08": "13:CAA8",
+        "f06": "18:AFF6",
+        "match": "identical skeleton, operand unchanged (4h)"
+      },
+      "panel_protection.TSS": {
+        "f08": "13:CB1A",
+        "f06": "18:B068",
+        "match": "identical skeleton, operand unchanged (36h)"
+      },
+      "panel_protection.AOCS_constant": {
+        "f08": "13:CAD3",
+        "f06": "18:B021",
+        "match": "byte-identical (1500 load)"
+      },
+      "command_table.APCS_80": {
+        "f08": "12:68A9",
+        "f06": "2:F891",
+        "match": "byte-identical (15 B)"
+      },
+      "command_table.AOCS_82": {
+        "f08": "12:68B9",
+        "f06": "2:F8A1",
+        "match": "byte-identical (15 B)"
+      },
+      "aocs_gate_d12d_bit1": {
+        "f08": "12:68BD",
+        "f06": "2:F8A5",
+        "match": "byte-identical (10 B)"
+      },
+      "bank9_apcs_handler": {
+        "f08": "9:A14C",
+        "f06": "9:A0AA",
+        "match": "byte-identical skeleton"
+      },
+      "bank9_aocs_handler": {
+        "f08": "9:A1C0",
+        "f06": "9:A11E",
+        "match": "byte-identical skeleton"
+      }
+    },
+    "data_banks_20_30_identical_to_f08": true
   }
 }

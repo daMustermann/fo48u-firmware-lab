@@ -172,32 +172,17 @@ from the unresolved stack, transport, recovery and flash-safety questions.
 firmware; it requires radare2. `controller/live_probe.py` provides an independent
 GET-only Windows hardware report. No modified image is approved for flashing.
 
-## Execution of stock routines
+## Host update stack
 
-`python -B analysis/verify_emulation.py` runs unmodified routines of the stock image in a
-small 8051 emulator (`analysis/emu8051.py`) and compares the outcome with what the
-bytes establish. The emulator executes the standard instruction set only; timers,
-interrupts and peripherals are absent, so a routine that waits for hardware runs
-until a step limit stops it. Execution shows what the stock instructions do with
-the memory contents chosen by the check; it does not show which contents a monitor
-has, and it is not a monitor simulation.
-
-- **Shared code and bank switch.** Code below `0:536C` is identical in every code
-  bank; `0:536C` is the first offset at which a bank differs from bank 0. The
-  switch routine keeps the current bank in internal RAM `0x52` and writes the
-  selector at XDATA `FFFF`. `0:507E` starts with `C8` (`XCH A,R0`).
-- **Cross-bank call.** Executing the firmware's own thunk `0:2DB2` (`90 53 9D 02
-  0C 54`) from bank 5 and from bank 18 enters `12:539D` and returns with the bank
-  and the latch restored to the caller's.
-- **APCS and AOCS commands.** `12:68A9` and `12:68B9` set bit 0 and bit 1 of XDATA
-  `D12D` only when XDATA `CFDE` is `02`; with `00`, `01`, `03` or `FF` nothing is
-  written.
-- **Service-menu items 23 and 24.** The dispatcher at `9:97DB` reaches `9:A14C` and
-  `9:A1C0` through the table at `9:97F0` (entries at `9:9835` and `9:9838`). These
-  handlers change XDATA `0BAD` and `0BAE` only; XDATA `D12D` stays unchanged.
-- **Minute and hour rollover.** At `13:CA7B`, minutes in XDATA `D13F` reaching
-  `3C` add one hour to XDATA `D13E` (carry into `D13D`). XDATA `D12D` bit 0 is then
-  set when the hours since XDATA `D12E:D12F` reach `04` (`13:CAA8`).
-
-The instruction core is derived from the MIT-licensed emulator of the MO27Q28G
-Static Control project; the licence notice is kept in `analysis/emu8051.py`.
+The vendor files inside the official updater package show, in bytes, how the
+official update path is built: a 192-byte HID report whose 64-byte header starts
+with `40 <opcode>` and whose payload begins at offset 64, two I²C slave
+addresses (`0x6E` for the DDC frames, `0x94` for the flash-controller register
+interface), and the register sequence of `RFlash.dll!fnNewFlashBIOS` for the
+FO48U profile (type `2`), which addresses device banks `0x20..0x3E` for the
+31-bank stock image and ends with the pair `F4=EE F5=02`. See
+[Host update stack](host-update-stack.md). These are facts about vendor files
+only; the device-side meaning of the registers is unverified and nothing was
+sent to a monitor. `python -B analysis/verify_host_stack.py <extracted FWUPD
+directory>` checks the sixteen byte anchors; the vendor files are supplied by
+the reviewer and are not redistributed.

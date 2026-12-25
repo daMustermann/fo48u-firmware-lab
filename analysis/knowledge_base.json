@@ -432,68 +432,111 @@
       "standard_code_labels_source": "https://www.ddcutil.com/vcpinfo_output/"
     }
   },
-  "emulation": {
-    "tool": "analysis/emu8051.py: standard 8051 instructions, no hardware model",
-    "verifier": "analysis/verify_emulation.py (loads the stock image through build_custom.load_source())",
-    "bank_model": {
-      "shared_code_end": "0:536C",
-      "bank_latch": "IRAM 0x52",
-      "selector": "XDATA FFFF",
-      "switch_routine": "0:507E",
-      "switch_first_opcode": "C8 (XCH A,R0)"
+  "host_update_stack": {
+    "evidence": "analysis/host-update-stack.md",
+    "verifier": "analysis/verify_host_stack.py (offline; vendor files supplied by the reviewer, pinned by SHA-256, never committed)",
+    "vendor_inputs_sha256": {
+      "AORUS_FO48U_F06_220819.zip": "1024819fdeebbf7d7928caa0654c8d45ac158a151ad571b92a32841f868b6003",
+      "RtHIDlib.dll (64-bit)": "c17dead83dd78334419f9a81e700a67a2fc1d74e0d705f3b99fec1f1febb6c03",
+      "RTKCmd_x64.dll": "9b1cfcdf5ba0421cf695767c8c8816f75edf102931683fc6d1f7b69ebf38a968",
+      "RFlash.dll (64-bit)": "372dbffe2d369b86fecaa21d711d9bf1e1e09b0e4387619a38528a9a4ad53a2f",
+      "UpdFW_RTK.exe": "b6db6b59d855d43469b4f86bc9db5e46e9577fa575725b99c071c09fd22e0679",
+      "upd.xml": "d88b8ed70bc5a5069910cad15d39de8ae1a9f424665b91372a521ff0f6311686"
     },
-    "cross_bank_call": {
-      "thunk": "0:2DB2",
-      "target": "12:539D",
-      "callers_executed": [
-        5,
-        18
+    "hid_report": {
+      "api": "HID.DLL!HidD_SetOutputReport / HidD_GetInputReport (thunks 0x9417 / 0x9411 in RtHIDlib.dll)",
+      "body_bytes": 192,
+      "header_bytes": 64,
+      "payload_offset": 64,
+      "payload_max": 128,
+      "header": "[0x40][opcode][fields]; opcode 0xC6 = I2C write (len at 6, slave at 8, 0x80|speed at 10); 0xD6 = I2C write-then-read (register LE32 at 2..5, count at 6)",
+      "sidekick_frames": "the 51 83 01 E0.. DDC frames are payload bytes at offset 64 of a 0xC6 report to slave 0x6E"
+    },
+    "i2c_slaves": {
+      "0x6E": "DDC-style frames (sidekick-protocol.md)",
+      "0x94": "RFlash.dll register interface (two-byte register/value writes)"
+    },
+    "updater_call": {
+      "front_end": "UpdFW_RTK.exe worker method (RVA 0x2580)",
+      "export": "RFlash.dll!fnNewFlashBIOS",
+      "operands": [
+        "0x0BDA",
+        "0x1100"
       ],
-      "result": "target bank entered; caller bank and latch restored"
+      "profile_type": 2,
+      "profile_file": "upd.xml"
     },
-    "command_handlers": [
-      {
-        "handler": "12:68A9",
-        "condition": "XDATA CFDE == 02",
-        "effect": "D12D |= 01",
-        "cfde_tested": [
-          0,
-          1,
-          2,
-          3,
-          255
-        ]
-      },
-      {
-        "handler": "12:68B9",
-        "condition": "XDATA CFDE == 02",
-        "effect": "D12D |= 02",
-        "cfde_tested": [
-          0,
-          1,
-          2,
-          3,
-          255
-        ]
+    "mode_table": {
+      "0": [
+        "0x47",
+        "0x36",
+        "0x22",
+        "0x26",
+        "0x01"
+      ],
+      "1": [
+        "0x23",
+        "0x09",
+        "0x04",
+        "0x0C",
+        "0x01"
+      ],
+      "2": [
+        "0x80",
+        "0x40",
+        "0x2E",
+        "0x31",
+        "0x02"
+      ],
+      "3": [
+        "0x80",
+        "0x36",
+        "0x3B",
+        "0x38",
+        "0x02"
+      ],
+      "4": [
+        "0xF0",
+        "0x80",
+        "0x4E",
+        "0x75",
+        "0x02"
+      ],
+      "columns": [
+        "0x56",
+        "0x5A",
+        "0x5B",
+        "0x5C",
+        "0x5F"
+      ],
+      "start_bank": {
+        "0": "0x10",
+        "1": "0x10",
+        "2": "0x20",
+        "3": "0x20",
+        "4": "0x20"
       }
+    },
+    "type2_register_pairs": [
+      "6F=80",
+      "F4=9F F5=06 F4=A0 F5=74",
+      "F2 RMW 7F/00",
+      "55=7F",
+      "55 RMW 7E/80",
+      "56=80 57=00 58=00 59=03 5A=40 5B=2E 5C=31 5F=02",
+      "6A=03 6B=0B 6C=00 62=06 63=50 ED=88 EE=04",
+      "F4=9F F5=10 F4=10 F5 RMW 01/F8 F4=10 F5=value E3 RMW 04/FB",
+      "60=46 61=9F 60=47",
+      "60=5A 61=AB 64=00 65=00 66=00 60=5B",
+      "60=68 61=01 64=(variant) 60=69",
+      "64=bank 65=00 66=00 60=B8 61=D8 60=B9 (device CRC must be DEh)",
+      "6D=02 71=FF 64=bank 66=00; per page 65=page, 4 x [70 + 64 bytes], 6F=A0",
+      "64..66 start, 72..74 end, 6F bit 2, result 75 (compared with host CRC-8)",
+      "F4=EE F5=02"
     ],
-    "service_menu_items": {
-      "dispatcher": "9:97DB",
-      "table": "9:97F0",
-      "entries": {
-        "23": "9:9835 -> 9:A14C",
-        "24": "9:9838 -> 9:A1C0"
-      },
-      "effect": "item 23 writes XDATA 0BAD only; item 24 writes XDATA 0BAE only; D12D unchanged",
-      "other_write": "XDATA 00F1 through @Ri with P2 = 00; meaning not interpreted"
-    },
-    "scheduler_rollover": {
-      "routine": "13:CA7B",
-      "minutes": "XDATA D13F",
-      "hour_increment": "13:CA84 (D13E, carry into D13D)",
-      "apcs_compare": "13:CAA8 (04)",
-      "result": "at 3C minutes one hour is added; D12D bit 0 is set when the hours since D12E:D12F then reach 04"
-    },
-    "limits": "chosen memory contents, no hardware; not a monitor simulation; no runtime state established"
+    "erased_bank_crc": "0xDE = CRC-8 poly 0x07 init 0 of 65536 bytes FFh",
+    "write_geometry": "type 2, 31-bank stock image: device banks 0x20..0x3E = bytes 0x200000..0x3EFFFF; no erase/program/CRC step addresses a bank below 0x20",
+    "device_sent": "nothing; static analysis of vendor files only",
+    "limits": "device meaning of every register including F4=EE F5=02 unverified; execution region during and after the flow unknown; not a flash procedure or recommendation"
   }
 }

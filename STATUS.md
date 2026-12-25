@@ -9,20 +9,42 @@
 | OLED scheduler | **Verified in bytes** | APCS 4 h / AOCS 1500 h / TSS 36 h in bank 13 |
 | OLED requests | **Verified in bytes** | `D12D` bit 0 APCS, bit 1 AOCS; bank-18 consumers |
 | Service-menu entry records | **Verified in bytes** | Bank-9 entries 23/24 call `A14C` / `A1C0` |
-| Bank-12 commands | **Verified in bytes** | `80` → `68A9`; `82` → `68B9`; handler operand `CFDE == 2` |
+| Menu event chain | **Verified in bytes; physical source open** | `0:F4A1`/`0:F77C` → `0:0F7C` → `3:C098` → `3:A4F7` → `0:1198` → `9:D45C`. Events `0/1/2/5` use `9:D516` (all rows); `3/7/8` use `9:D4A0` (flag==1 rows); `4` sets `D90F/D8FB`; `6/9–12` return. Both traversals include actions 23/24. No direct writer sets `D8F9` high nibble `1/3`. |
+| Bank-12 commands | **Verified in bytes** | `80` → `68A9`; `82` → `68B9`; handler operand `CFDE == 2`; `55` → `650D` (no `C500`/`D8F9` write) |
 | Official Sidekick APCS/AOCS commands | **Verified in application bytes; device execution open** | `GOSD.OLEDSet.SetOSD(3)` constructs `E0 80 00 02` (APCS) / `E0 82 00 02` (AOCS) inside Realtek-HID frames. See [Sidekick protocol](analysis/sidekick-protocol.md). |
 | Sidekick-frame firmware alignment | **Byte-verified conditional mapping; physical path open** | An intact 8-byte frame placed at `CFD8` meets the RX length rule and yields `CFDA..CFDE = 03 E0 80/82 00 02`, matching the guarded bank-12 command table. `analysis/verify_facts.py` verifies the byte anchors; no live receive proven. |
 | Bank-12 caller | **Verified in bytes; input origin open** | Conditional `18:D6CE` call via shared `0:2DB2` trampoline to `12:539D`, then `12:53FC` |
 | Internal buffer handoff | **Verified conditional byte path** | `13:E3BB` tests `D8FE`; `18:E22D` can copy 80 B from `CEE1` or `CF31` into `CFD8` before bank-12 dispatch |
 | `D8FE` source paths | **Verified byte routes; runtime state open** | `2:FE80` maps `D180` to `00/10/20`, reaching `4:B9D7` through a bank-switch path that writes `C68A`. `4:BA29` feeds `C68A` to the `D8FE` setter; `4:BA31` stores `C68A` in `D83C`, which `4:F348` can read back. Other writers of `C68A` exist. |
-| Dual receive slots and completion flags | **Verified in bytes** | `13:DD24` reads `FF24/FF25` for `CFD8` or `CEE1`, sets `CFD2` bit 0 conditionally; `13:DE63` reads `FE88/FE89` for `CF31`, sets bit 1 conditionally. `13:C8A4` and `18:D712` include conditional flag clearing. |
+| Dual receive slots and completion flags | **Verified in bytes** | `13:DD24` reads `FF24/FF25` for `CFD8` or `CEE1`, sets `CFD2` bit 0 conditionally; `13:DE63` reads `FE88/FE89` for `CF31`, sets bit 1 conditionally. `13:C8A4` and `18:D712` include conditional flag clearing. Both are DDC/I²C slave windows (see below). |
+| Receive transport identity | **Verified register class and 0x6E address; physical port mapping open** | `FF20..FF2A` and `FE80..FE8E` are two DDC/I²C slave windows. Address bytes `FF23`/`FE87` are written `0x6E` by `0:E5A2` (R7=1, through stub `0:1480`, called from common engine `0:4515` for D617 case `0x71`); both receiver gates require `(addr & FE) == 0x6E`. Official Sidekick host traffic uses I²C slave `0x6E`. Alternate mode `0x6A/0x3C` is set by `0:E5A2` (R7=0, from `10:F835..F83D`) and boot init `0:E3B8`. |
 | Firmware interrupt entry | **Verified in bytes; peripheral open** | 8051 INT1 vector `0:0013 → 0:520B` conditionally calls bank-13 receiver routines or bank-7 `BA52`, gated by `D183` bit 2 and IRAM `0x27.5`. See `analysis/verify_facts.py`. |
 | Incoming packet framing | **Byte-verified; acceptance rule established** | Bank-13 paths: length `(buffer[1]&7F)+3` in register bank 2 (IRAM 0x17), counter in IRAM 0x58. The `FC`/`03` comparison pair returns `R7=1` on both arms (cannot reject), the matching arm's `LCALL 13:F4B0` writes no XDATA, only buffer offsets 1,2,3 are read (no inbound checksum). Path B merges the last-compared byte into `CFD2` bit 1 via `13:F7B0`. Transport (`FF24/FF25`/`FE88/FE89`) and the second CJNE's `R4` remain open. `analysis/verify_facts.py` |
 | Candidate incoming buffer writer | **Verified in bytes; route open** | Conditional bank-13 `CFD8` buffer, `FF24` seed, `FF25`/`FE89` feed and indirect `0:36CF` XDATA writer; its connection to the bank-18 caller is open |
-| Manual joystick selection | **Open** | Actual user-event path to APCS/AOCS not demonstrated |
+| Manual joystick selection | **Open: event chain traced to D8F9; physical source unproved** | `3:C098` → `3:A4F7` → `9:D45C` is verified and reaches actions 23/24 during traversal; `9:A14C/A1C0` do not write `D12D`. Actual APCS/AOCS execution from a user selection is not demonstrated. |
 | ASC auto-dimming | **Documented** | Manual documents 10-min 50% dim and 15-min screensaver; not a verified firmware patch target |
 
 The observations are specific to the hash-identified binary. Static analysis alone cannot establish a reliable manual refresh procedure.
+
+## Menu event chain (bank 3 → bank 9) — verified 2026-12-25
+
+- The common loop at `0:F77C` calls `0:F4A1` and then `0:0F7C` (`LCALL 0F7C`). `0:0F7C` is `90 C0 98 02 0B A9`: it loads `DPTR=#C098` and jumps to `0:0BA9`, which builds a synthetic return address and jumps to `0:500C` (`MOV R0,#3`, bank 3). Earlier notes that treated `0x0BA9` as bank 7 were wrong; this is the same cross-bank mechanism as `0:0C1B → 0:5024` (bank 9) and `0:0C54 → 0:5030` (bank 12).
+- `0:F4A1` clears the `D8F9` high nibble (`90 D8 F9 E0 54 0F F0`), calls `0:0FF4`, writes `D8F9` low nibble `02` when `R7==1` and `01` otherwise (`0:F4CE..F4E0`), then sets the `D904` high nibble to `5` (`90 D9 04 E0 54 F0 44 05 F0`).
+- `3:C098` reads the `D8F9` low nibble, `D8FA`, `D904` and `D905`, and calls `3:A4F7` with event codes `0..12`. Low nibble `1` yields events `3/6/8/9` from `D905`; low `3` yields `7/10` from `D8FA`; low `0` with high nibble `0/1/2/3` yields event `2`, event `0/1`, event `11/12` (or none), or event `5`. Other paths emit no event: `3:C109` sets the `D8F9` high nibble to `2` and `3:C17A` sets the low nibble to `F`.
+- `3:A4F7` (`90 C5 00 EF F0 ...`) stores the event code in `C500`; codes `>= 0x0D` return. A 13-entry `LJMP` table at `3:A50B` dispatches codes `0..12`. The handlers reload `C500` into `R7` and call bank-9 `9:D45C` through stub `0:1198` (`90 D4 5C 02 0C 1B`): `LCALL 1198` at `3:A560`, `3:A57D`, `3:A5AA`, and `LJMP 1198` at `3:A59D`. Event code `4` jumps to `3:A631` (`RET`); the only fixed `R7=4` call to `9:D45C` is `3:EDA1`.
+- `9:D45C` routing: `R7=0/1/2/5` enter `9:D516` (all rows); `R7=3/7/8` enter `9:D4A0` (rows with flag `1`); `R7=4` enters `9:D483` (sets `D90F`/`D8FB` bits, returns without traversal); `R7=6` and `R7>=9` reach `9:D595` (`RET`).
+- `9:D516` page table at `9:9797`: `FF 97 81 01 FF 97 75 06 FF 97 47 02 FF 97 4B 08 FF 97 5B 0D`. Page-1 rows at `0x9775`: `17 01 18 01 19 01 1A 01 1B 01 1C 01` = actions 23..28 with flag `1`. Both traversals therefore call `9:97DB` for actions 23/24 during enumeration. `9:A14C/A1C0` still do not write `D12D`, so this is not proof of APCS/AOCS execution.
+- Physical source limit: direct writers of `D8F9` are `0:F4C2` (clear high nibble), `0:F4CE` (set low nibble 1/2), `3:C109` (force high nibble 2), `3:C17A` (set low nibble F), `3:F35C`, `4:B605`, `4:CB2A`, `4:D854` and `7:A8F8`. None sets high nibble `1` or `3`. The `0:510F` ISR also reads `D8F9` high nibble `1/3` and calls bank-12 `FD5E/FD73`, but does not write `D8F9`. The hardware or indirect writer of high nibble `1/3` remains open.
+- The bank-12 `CFDA=03` command table maps `0x55` to `12:650D`. Its `CFDD` guard chain returns at `12:68D4` (`SETB C; RET`) for every `CFDD` value; its body at `12:652D` is unreachable in stock. It does not write `C500` or `D8F9`, so the documented `E0 55` crosshair frame is not a direct menu-event injection into this chain.
+
+## Receive transport: DDC/I²C slave windows — verified 2026-12-25
+
+- `FF20..FF2A` (path A) and `FE80..FE8E` (path B) are two DDC/I²C slave register windows. Each has an address register (`FF23`/`FE87`), receive data registers (`FF24/FF25` and `FE88/FE89`), status registers (`FF27`/`FE8B`, `FF29`/`FE8D`) and control/config bytes (`FF28`/`FE8C`, `FF2A`/`FE8E`).
+- `0:E5A2` with `R7=1` is reached through common stub `0:1480` (`90 E5 A2 02 0B 70`; helper `0:0B70` targets `0:5000`, bank 0). It clears IRAM bit `0x27.5`, writes `FF23=0x6E`, writes `FE87=0x6E`, and sets `FF28`/`FE8C` bits 1–2 (`|= 0x06`). The common engine calls it at `0:4515` for `D617` case `0x71`.
+- `0x6E` is the 8-bit I²C DDC/CI slave address (7-bit `0x37`, read address `0x6F`); both receiver gates mask the low bit: `(FF23 & FE) == 6E` at `13:E3B1` and `(FE87 & FE) == 6E` at `13:EAFA`. The official Sidekick host sends its frames to I²C slave `0x6E` through the Realtek HID bridge ([Sidekick protocol](analysis/sidekick-protocol.md)).
+- Alternate mode: `0:E5A2` with `R7=0` writes `FF23=0x6A` and `FE87=FE95=FEA4=0x3C`, sets `FF28 |= 0x16`, clears `FE8C/FE9A/FEA9` bits 0–4, and sets `FE86/FE94/FEA3` low 3 bits to 7. Bank 10 calls this at `10:F835..F83D` after `0:000E` (`SETB 0x3D`, IRAM `0x27.5`) for the `CFD8==0x71` / `CFDA 0x77 or 0xAA` path. Boot init `0:E3B8` (called from `0:E74B`) also writes the alternate addresses.
+- INT1 (`0:520B`) calls `13:D4EC` and `13:FD57`. `13:FD57` sets carry only when `14:FE67` returns `R7=1` (`D183` bit 2 set) and `0:001E` returns `0` (IRAM `0x27.5` clear). Carry set calls `13:E373` (path A) and `13:EACE` (path B); carry clear calls `7:BA52`, a path-A window handler.
+- Limit: the firmware bytes identify the register class, the DDC/I²C slave address, and the mode switching. They do not label which physical link (video-input DDC line vs USB HID bridge) is wired to `FF20..FF2A` and which to `FE80..FE8E`. The `FE93..FE9C` and `FEA2..FEAB` selector windows also remain unresolved.
 
 ## Post-build safety audit and follow-up (2026-10-24)
 
@@ -90,8 +112,8 @@ Firmware has several distinct paths using `CFDA`:
 
 ## Research priorities
 
-1. Determine the runtime origin of `D180` and the other `C68A` writers, then physical ingress behind the **two identified receive register paths** (`FF24/FF25` and `FE88/FE89`), using **passive or read-only** evidence.
-2. Follow physical joystick input to a **true selection event** for service actions 23/24.
+1. Determine which physical DDC/I²C link (video-input DDC vs USB HID bridge) feeds `FF20..FF2A` and which feeds `FE80..FE8E`; both are now identified as 0x6E DDC/I²C slave windows. Then determine the runtime origin of `D180` and the other `C68A` writers.
+2. Find the physical or indirect writer of `D8F9` high nibble `1/3`; the downstream event chain to service actions 23/24 is now mapped (`3:C098 → 3:A4F7 → 9:D45C`).
 3. Correlate selection, request-bit updates and the bank-18 state machine.
 4. Determine verified recovery and hardware-test procedures before considering any modified firmware.
 

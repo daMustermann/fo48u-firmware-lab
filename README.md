@@ -118,6 +118,7 @@ With Python 3 and the original reference image available:
 
 ```bash
 python analysis/verify_facts.py
+python analysis/verify_emulation.py
 python analysis/verify_menu_patch.py
 python analysis/build_variant.py --verify
 python analysis/build_custom.py --verify
@@ -125,7 +126,7 @@ python analysis/verify_patch_safety.py
 python -m unittest discover -s controller -p 'test_*.py' -v
 ```
 
-The instruction-safety verifier requires radare2 (`r2`) on `PATH`. These commands perform offline checks without emitting firmware images or contacting a monitor. The optional native CRC verifier has separate dependencies documented in [the checksum notes](analysis/sidekick-checksum.md).
+The instruction-safety verifier requires radare2 (`r2`) on `PATH`. These commands perform offline checks without emitting firmware images or contacting a monitor. The optional native CRC verifier has separate dependencies documented in [the checksum notes](analysis/sidekick-checksum.md). The optional `analysis/verify_host_stack.py` checks the [host update stack](analysis/host-update-stack.md) evidence against a reviewer's own copy of the extracted official updater files (standard library only; the vendor files are not redistributed).
 
 Use `python analysis/osd_strings.py` for OSD string-table research. More disassembly, byte offsets and call-path evidence: **[analysis/README.md](analysis/README.md)**.
 

@@ -23,6 +23,8 @@
 | Candidate incoming buffer writer | **Verified in bytes; route open** | Conditional bank-13 `CFD8` buffer, `FF24` seed, `FF25`/`FE89` feed and indirect `0:36CF` XDATA writer; its connection to the bank-18 caller is open |
 | Manual joystick selection | **Open: event chain traced to D8F9; physical source unproved** | `3:C098` → `3:A4F7` → `9:D45C` is verified and reaches actions 23/24 during traversal; `9:A14C/A1C0` do not write `D12D`. Actual APCS/AOCS execution from a user selection is not demonstrated. |
 | ASC auto-dimming | **Documented** | Manual documents 10-min 50% dim and 15-min screensaver; not a verified firmware patch target |
+| Vendor HID report format | **Verified in vendor bytes; never sent** | 192-byte report body: 64-byte header starting `40 <opcode>`, payload at offset 64; `C6` = I²C write, `D6` = I²C write-then-read; sent with `HidD_SetOutputReport`, answered by `HidD_GetInputReport`. See [Host update stack](analysis/host-update-stack.md). |
+| Official update flow, FO48U profile type 2 | **Verified in vendor bytes; device behaviour unverified** | `fnNewFlashBIOS` with type `2` (from `upd.xml`) writes image bank `i` to device bank `0x20 + i`: banks `0x20..0x3E`, bytes `0x200000..0x3EFFFF` for the 31-bank stock image, each bank checked by the CRC-8 comparison, ending with the register pair `F4=EE F5=02`. Nothing was sent to a monitor. |
 
 The observations are specific to the hash-identified binary. Static analysis alone cannot establish a reliable manual refresh procedure.
 
@@ -721,3 +723,19 @@ AOCS (1500 h threshold) may not produce a visible action on panels below the deg
 ## XDATA 0xD618
 
 nalysis/xref_xdata.py 0xD618 finds 18+ direct reads and no direct writer. D618 is likely hardware-mapped or updated through indirect paths.
+
+## Host update stack (offline, 2026-12-15)
+
+The host files inside the official F06 updater package were read statically
+(`analysis/host-update-stack.md`). They establish, in bytes: the report layout
+the vendor transport library builds, the two I²C slave addresses it reaches,
+and the register sequence, mode table and write geometry of the official update
+flow for the FO48U profile. Sixteen checks pin these to the vendor files in
+`python -B analysis/verify_host_stack.py <extracted FWUPD directory>`; the
+vendor files are supplied by the reviewer and are not redistributed.
+
+This evidence changes no release verdict. The device-side meaning of every
+register, including the final `F4=EE F5=02` pair, is unverified, as is the
+region the device executes during or after the flow. It is not a flash
+procedure. No monitor was contacted for this evidence; the release verdict
+remains **FAIL / DO NOT FLASH**.

@@ -84,3 +84,9 @@ hardware address mappings, bank-offset configuration or a recovery procedure.
 Those remain release blockers; neither matching CRC nor valid instructions
 make a modified image flash-safe. No F06 firmware image was available for static
 comparison.
+
+Related host evidence: [Host update stack](host-update-stack.md) documents, from
+the 64-bit `RFlash.dll` in the official updater package, the register sequence
+around this CRC comparison, the mode table and the write geometry of
+`fnNewFlashBIOS` for the FO48U profile. It was obtained statically; nothing was
+sent.

@@ -616,5 +616,166 @@
       "0:510F ISR reads D8F9 high nibble 1/3 and calls bank-12 FD5E/FD73, but does not write D8F9.",
       "CFDA=03 command 0x55 handler 12:650D has no reachable C500/D8F9 write."
     ]
+  },
+  "host_update_stack": {
+    "evidence": "analysis/host-update-stack.md",
+    "verifier": "analysis/verify_host_stack.py (offline; vendor files supplied by the reviewer, pinned by SHA-256, never committed)",
+    "vendor_inputs_sha256": {
+      "AORUS_FO48U_F06_220819.zip": "1024819fdeebbf7d7928caa0654c8d45ac158a151ad571b92a32841f868b6003",
+      "RtHIDlib.dll (64-bit)": "c17dead83dd78334419f9a81e700a67a2fc1d74e0d705f3b99fec1f1febb6c03",
+      "RTKCmd_x64.dll": "9b1cfcdf5ba0421cf695767c8c8816f75edf102931683fc6d1f7b69ebf38a968",
+      "RFlash.dll (64-bit)": "372dbffe2d369b86fecaa21d711d9bf1e1e09b0e4387619a38528a9a4ad53a2f",
+      "UpdFW_RTK.exe": "b6db6b59d855d43469b4f86bc9db5e46e9577fa575725b99c071c09fd22e0679",
+      "upd.xml": "d88b8ed70bc5a5069910cad15d39de8ae1a9f424665b91372a521ff0f6311686"
+    },
+    "hid_report": {
+      "api": "HID.DLL!HidD_SetOutputReport / HidD_GetInputReport (thunks 0x9417 / 0x9411 in RtHIDlib.dll)",
+      "body_bytes": 192,
+      "header_bytes": 64,
+      "payload_offset": 64,
+      "payload_max": 128,
+      "header": "[0x40][opcode][fields]; opcode 0xC6 = I2C write (len at 6, slave at 8, 0x80|speed at 10); 0xD6 = I2C write-then-read (register LE32 at 2..5, count at 6)",
+      "sidekick_frames": "the 51 83 01 E0.. DDC frames are payload bytes at offset 64 of a 0xC6 report to slave 0x6E"
+    },
+    "i2c_slaves": {
+      "0x6E": "DDC-style frames (sidekick-protocol.md)",
+      "0x94": "RFlash.dll register interface (two-byte register/value writes)"
+    },
+    "updater_call": {
+      "front_end": "UpdFW_RTK.exe worker method (RVA 0x2580)",
+      "export": "RFlash.dll!fnNewFlashBIOS",
+      "operands": [
+        "0x0BDA",
+        "0x1100"
+      ],
+      "profile_type": 2,
+      "profile_file": "upd.xml"
+    },
+    "mode_table": {
+      "0": [
+        "0x47",
+        "0x36",
+        "0x22",
+        "0x26",
+        "0x01"
+      ],
+      "1": [
+        "0x23",
+        "0x09",
+        "0x04",
+        "0x0C",
+        "0x01"
+      ],
+      "2": [
+        "0x80",
+        "0x40",
+        "0x2E",
+        "0x31",
+        "0x02"
+      ],
+      "3": [
+        "0x80",
+        "0x36",
+        "0x3B",
+        "0x38",
+        "0x02"
+      ],
+      "4": [
+        "0xF0",
+        "0x80",
+        "0x4E",
+        "0x75",
+        "0x02"
+      ],
+      "columns": [
+        "0x56",
+        "0x5A",
+        "0x5B",
+        "0x5C",
+        "0x5F"
+      ],
+      "start_bank": {
+        "0": "0x10",
+        "1": "0x10",
+        "2": "0x20",
+        "3": "0x20",
+        "4": "0x20"
+      }
+    },
+    "type2_register_pairs": [
+      "6F=80",
+      "F4=9F F5=06 F4=A0 F5=74",
+      "F2 RMW 7F/00",
+      "55=7F",
+      "55 RMW 7E/80",
+      "56=80 57=00 58=00 59=03 5A=40 5B=2E 5C=31 5F=02",
+      "6A=03 6B=0B 6C=00 62=06 63=50 ED=88 EE=04",
+      "F4=9F F5=10 F4=10 F5 RMW 01/F8 F4=10 F5=value E3 RMW 04/FB",
+      "60=46 61=9F 60=47",
+      "60=5A 61=AB 64=00 65=00 66=00 60=5B",
+      "60=68 61=01 64=(variant) 60=69",
+      "64=bank 65=00 66=00 60=B8 61=D8 60=B9 (device CRC must be DEh)",
+      "6D=02 71=FF 64=bank 66=00; per page 65=page, 4 x [70 + 64 bytes], 6F=A0",
+      "64..66 start, 72..74 end, 6F bit 2, result 75 (compared with host CRC-8)",
+      "F4=EE F5=02"
+    ],
+    "erased_bank_crc": "0xDE = CRC-8 poly 0x07 init 0 of 65536 bytes FFh",
+    "write_geometry": "type 2, 31-bank stock image: device banks 0x20..0x3E = bytes 0x200000..0x3EFFFF; no erase/program/CRC step addresses a bank below 0x20",
+    "device_sent": "nothing; static analysis of vendor files only",
+    "limits": "device meaning of every register including F4=EE F5=02 unverified; execution region during and after the flow unknown; not a flash procedure or recommendation"
+  },
+  "f06_crossref": {
+    "note": "Cross-reference of panel_protection and command_table sites against an F06 image. No F06 binary is bundled (CONTRIBUTING.md). Reproduce with analysis/verify_f06_crossref.py.",
+    "reference_f06_identification": {
+      "size": 2031616,
+      "sha256": "3ac6f4c0fdd70b506f8bcd3497cb8f9d115d425af4cf999a5997b802802bf1fc",
+      "md5": "12acc987c96e7c410356dc526d94577d",
+      "internal_version_string_offset": "0xB9A3C",
+      "internal_version_string": "F06     20220525",
+      "public_f06_changelog_date_mismatch": "Gigabyte's public F06 download is dated 2022-09-07 (Aim Stabilizer flicker fix); this image's internal date is 2022-05-25. Provenance unresolved."
+    },
+    "sites": {
+      "panel_protection.APCS": {
+        "f08": "13:CAA8",
+        "f06": "18:AFF6",
+        "match": "identical skeleton, operand unchanged (4h)"
+      },
+      "panel_protection.TSS": {
+        "f08": "13:CB1A",
+        "f06": "18:B068",
+        "match": "identical skeleton, operand unchanged (36h)"
+      },
+      "panel_protection.AOCS_constant": {
+        "f08": "13:CAD3",
+        "f06": "18:B021",
+        "match": "byte-identical (1500 load)"
+      },
+      "command_table.APCS_80": {
+        "f08": "12:68A9",
+        "f06": "2:F891",
+        "match": "byte-identical (15 B)"
+      },
+      "command_table.AOCS_82": {
+        "f08": "12:68B9",
+        "f06": "2:F8A1",
+        "match": "byte-identical (15 B)"
+      },
+      "aocs_gate_d12d_bit1": {
+        "f08": "12:68BD",
+        "f06": "2:F8A5",
+        "match": "byte-identical (10 B)"
+      },
+      "bank9_apcs_handler": {
+        "f08": "9:A14C",
+        "f06": "9:A0AA",
+        "match": "byte-identical skeleton"
+      },
+      "bank9_aocs_handler": {
+        "f08": "9:A1C0",
+        "f06": "9:A11E",
+        "match": "byte-identical skeleton"
+      }
+    },
+    "data_banks_20_30_identical_to_f08": true
   }
 }

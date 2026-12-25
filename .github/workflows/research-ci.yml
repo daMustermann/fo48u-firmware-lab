@@ -46,6 +46,7 @@ jobs:
       - name: Run consolidated verification suite
         run: |
           python -B analysis/verify_facts.py
+          python -B analysis/verify_emulation.py
           python -B analysis/verify_menu_patch.py
           python -B analysis/build_variant.py --verify
           python -B analysis/build_custom.py --verify

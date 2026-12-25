@@ -148,7 +148,7 @@
       ]
     },
     "D842": {
-      "role": "bank-3 flag byte. Bit0 is returned by 3:A98D case R7=0 (3:A9FC) and read via 0:F4A1 -> 0:0FF4 to select D8F9 low nibble 2 (R7==1) or 1. Writer 3:8AA4..3:8AB4 sets bit0 = (R5 != 0); 3:8C09..3:8C10 writes the low nibble."
+      "role": "bank-3 flag byte. Bit0 is returned by 3:A98D case R7=0 (3:A9FC) and read via 0:F4A1 -> 0:0FF4 to select D8F9 low nibble 2 (R7==1) or 1. Writer 3:8AA4..3:8AB4 sets bit0 = (R5 != 0); 3:8C09..3:8C10 writes the low nibble. Reached via stub 0:1300 -> 3:8A37: the only R7=0 call sites are 16:BA94 (R5=1, bit0=1) and 16:BB48 (R5=0, bit0=0); other call sites pass R7 6/7/9/0C/11."
     },
     "D8FA": {
       "role": "key/OSD handshake byte tested/modified by bank-3 state machine (bits 5/6); read by 3:E66B, 3:EAE1, 3:F346 and 7:ED02"
@@ -268,6 +268,8 @@
       "3:C109": "reads D8F9, preserves low nibble, ORL 0x20 -> high nibble 2; falls into 3:C17A",
       "3:C17A": "reads D8F9, ORL 0x0F (low nibble F), writes, RET",
       "3:8AA4": "D842 bit0 setter case: reads D842, ANL #FE, ORL with (R5 != 0), writes back at 3:8AAC..3:8AB4",
+      "0:1300": "stub 90 8A 37 02 0B A9: DPTR=#8A37 then LJMP 0:0BA9 -> 0:500C -> bank 3 3:8A37 with R7/R5 unchanged; 8 call sites total",
+      "3:8A37": "switch on R7 (EF B4 1F 00 40 03 02 8C C3; R7>=0x1F -> 3:8CC3); table at 3:8A47; case 0 at 3:8AA4 sets D842 bit0 = (R5 != 0)",
     "3:A4F7": "stores event code R7 to C500; codes >= 0x0D return; 13-entry LJMP table at 3:A50B",
     "3:A50B": "bank-3 event jump table (13 entries, event codes 0..12)",
     "3:A631": "event-code 4 handler; RET (no bank-9 call)",
@@ -347,7 +349,7 @@
     "Inbound framing/acceptance details beyond the byte-verified length gate",
     "Runtime value and origin of D180/C68A/D8FE",
     "Whether any external command reaches bank-12 command handlers",
-    "Physical input origin of menu state 3:C098: what sets D842 bit0 (returned by 3:A98D case 0 via 0:F4A1 -> 0:0FF4; writer 3:8AA4 sets it from R5 != 0) and the D905/D8FA bits; D8F9 high-nibble 1/3 writers are now found at 3:C146/3:C177",
+    "Physical input origin of menu state 3:C098: what calls the bank-16 sites 16:BA94/16:BB48 that set or clear D842 bit0 through 0:1300 -> 3:8A37, and what sets the D905/D8FA bits; D8F9 high-nibble 1/3 writers are now found at 3:C146/3:C177",
     "End-to-end validation/checksum of receive frames (none inbound)",
     "Whether bank-19 0x80A4 path (C501==0x20) connects to external USB"
   ],

@@ -171,3 +171,18 @@ from the unresolved stack, transport, recovery and flash-safety questions.
 `python analysis/verify_patch_safety.py` reproduces the tables without writing
 firmware; it requires radare2. `controller/live_probe.py` provides an independent
 GET-only Windows hardware report. No modified image is approved for flashing.
+
+## Host update stack
+
+The vendor files inside the official updater package show, in bytes, how the
+official update path is built: a 192-byte HID report whose 64-byte header starts
+with `40 <opcode>` and whose payload begins at offset 64, two I²C slave
+addresses (`0x6E` for the DDC frames, `0x94` for the flash-controller register
+interface), and the register sequence of `RFlash.dll!fnNewFlashBIOS` for the
+FO48U profile (type `2`), which addresses device banks `0x20..0x3E` for the
+31-bank stock image and ends with the pair `F4=EE F5=02`. See
+[Host update stack](host-update-stack.md). These are facts about vendor files
+only; the device-side meaning of the registers is unverified and nothing was
+sent to a monitor. `python -B analysis/verify_host_stack.py <extracted FWUPD
+directory>` checks the sixteen byte anchors; the vendor files are supplied by
+the reviewer and are not redistributed.

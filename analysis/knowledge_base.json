@@ -148,7 +148,7 @@
       ]
     },
     "D842": {
-      "role": "bank-3 flag byte. Bit0 is returned by 3:A98D case R7=0 (3:A9FC) and read via 0:F4A1 -> 0:0FF4 to select D8F9 low nibble 2 (R7==1) or 1. Writer 3:8AA4..3:8AB4 sets bit0 = (R5 != 0); 3:8C09..3:8C10 writes the low nibble. Reached via stub 0:1300 -> 3:8A37: the only R7=0 call sites are 16:BA94 (R5=1, bit0=1) and 16:BB48 (R5=0, bit0=0); other call sites pass R7 6/7/9/0C/11."
+      "role": "bank-3 flag byte. Bit0 is returned by 3:A98D case R7=0 (3:A9FC) and read via 0:F4A1 -> 0:0FF4 to select D8F9 low nibble 2 (R7==1) or 1. Writer 3:8AA4..3:8AB4 sets bit0 = (R5 != 0); 3:8C09..3:8C10 writes the low nibble. Reached via stub 0:1300 -> 3:8A37: the only R7=0 call sites are 16:BA94 (R5=1, bit0=1) and 16:BB48 (R5=0, bit0=0); other call sites pass R7 6/7/9/0C/11. Callers of both sites are bank-3 event handlers: 3:A4F7 -> stub 0:11CE -> bank-16 switch 16:B9E7; events 0/12 set bit0, events 6/8/9 clear it (menu_event_chain.d842_callers)."
     },
     "D8FA": {
       "role": "key/OSD handshake byte tested/modified by bank-3 state machine (bits 5/6); read by 3:E66B, 3:EAE1, 3:F346 and 7:ED02"
@@ -270,6 +270,21 @@
       "3:8AA4": "D842 bit0 setter case: reads D842, ANL #FE, ORL with (R5 != 0), writes back at 3:8AAC..3:8AB4",
       "0:1300": "stub 90 8A 37 02 0B A9: DPTR=#8A37 then LJMP 0:0BA9 -> 0:500C -> bank 3 3:8A37 with R7/R5 unchanged; 8 call sites total",
       "3:8A37": "switch on R7 (EF B4 1F 00 40 03 02 8C C3; R7>=0x1F -> 3:8CC3); table at 3:8A47; case 0 at 3:8AA4 sets D842 bit0 = (R5 != 0)",
+    "0:11CE": "stub 90 B9 E7 02 0C A0: DPTR=#B9E7 then LJMP 0:0CA0 -> 0:5040 (MOV R0,#0x10) -> 0:507E selects bank 16; same stub bytes exist in every bank's low stub table",
+    "16:B9E7": "bank-16 switch on R7: bytes EF B4 09 00 40 03 02 BB 07 90 B9 F7 F8 28 28 73; R7 >= 9 -> 16:BB07 RET; 9-entry LJMP table at 16:B9F7",
+    "16:BA5D": "bank-16 case 0: at 16:BA8B..BA97 calls 0:1300 with R7=0 and R5=1 at 16:BA94 -> 3:8A37 case 0 sets D842 bit0 = 1",
+    "16:BABF": "bank-16 case 8: calls 16:BB45 at 16:BACC; 16:BB45 calls 0:1300 with R7=0 and R5=0 at 16:BB48 -> clears D842 bit0",
+    "16:BAE1": "bank-16 case 6: calls 16:BB45 at 16:BAE9; 16:BB45 calls 0:1300 with R7=0 and R5=0 at 16:BB48 -> clears D842 bit0",
+    "16:BB45": "helper: clr a; mov r5,a; mov r7,a; lcall 0:1300 at 16:BB48; lcall 0:1306; ret; called only from 16:BACC and 16:BAE9",
+    "3:A5A0": "event handler for codes 0/1/2/5: loads R7 from C500 and calls 0:11CE at 3:A5D2 (event 0 -> case 0 sets D842 bit0; event 1 -> case 1 RET; event 2 -> case 2; event 5 -> case 5)",
+    "3:A56C": "event handler for codes 3/8: calls 3:A671 (R7=C500 -> 0:11CE case 3 or case 8), then 0:11BC, R7=6, 3:A694, 3:A646, 3:A65E, 0:1198",
+    "3:A58A": "event handler for code 6: R7=C500; lcall 3:A632 (0:11CE with R7=6 -> case 6 clears D842 bit0), then 0:11BC, 3:A65E, ljmp 0:1198",
+    "3:A5F2": "event handler for code 11: R7=5; lcall 0:11CE (case 5 -> 16:BA2E); ljmp 0:11E6",
+    "3:A5FF": "event handler for code 10: R7=7; ljmp 0:11CE (case 7 -> 16:BAF7)",
+    "3:A604": "event handler for code 9: R7=8; lcall 3:A632 (0:11CE case 8 -> clears D842 bit0), then 0:11BC, 0:11AA, ljmp 0:0F6A",
+    "3:A619": "event handler for code 12: R7=0; lcall 0:11CE (case 0 -> 16:BA5D -> sets D842 bit0), then 3:A682, 0:11E0, 0:0F28, 0:E298, ret",
+    "3:A632": "lcall 0:11CE with incoming R7 (event 6: R7=6; event 9: R7=8), then 0:11EC/0:11E6 with R7=C500; ret",
+    "3:A671": "R7=C500; lcall 0:11CE (event 3: R7=3; event 7: R7=7; event 8: R7=8), then 0:11EC; ret",
     "3:A4F7": "stores event code R7 to C500; codes >= 0x0D return; 13-entry LJMP table at 3:A50B",
     "3:A50B": "bank-3 event jump table (13 entries, event codes 0..12)",
     "3:A631": "event-code 4 handler; RET (no bank-9 call)",
@@ -349,7 +364,7 @@
     "Inbound framing/acceptance details beyond the byte-verified length gate",
     "Runtime value and origin of D180/C68A/D8FE",
     "Whether any external command reaches bank-12 command handlers",
-    "Physical input origin of menu state 3:C098: what calls the bank-16 sites 16:BA94/16:BB48 that set or clear D842 bit0 through 0:1300 -> 3:8A37, and what sets the D905/D8FA bits; D8F9 high-nibble 1/3 writers are now found at 3:C146/3:C177",
+    "Physical key/joystick input origin of menu state 3:C098: the bank-16 sites 16:BA94/16:BB48 are now called from 3:A4F7 handlers through stub 0:11CE -> 16:B9E7 (events 0/12 set D842 bit0, events 6/8/9 clear it), so the remaining gap is what hardware reader writes D8F9/D904/D8FA/D905",
     "End-to-end validation/checksum of receive frames (none inbound)",
     "Whether bank-19 0x80A4 path (C501==0x20) connects to external USB"
   ],
@@ -585,7 +600,7 @@
     }
   },
   "menu_event_chain": {
-    "summary": "Bank-3 state machine 3:C098 -> 3:A4F7 -> 9:D45C reaches bank-9 action rows 23/24 during traversal. All D8F9 high-nibble values have firmware writers (1 at 3:C146, 3 at 3:C177); physical input gate D842 bit0 and D905/D8FA origin remain open.",
+    "summary": "Bank-3 state machine 3:C098 -> 3:A4F7 -> 9:D45C reaches bank-9 action rows 23/24 during traversal. All D8F9 high-nibble values have firmware writers (1 at 3:C146, 3 at 3:C177). D842 bit0 writers are called from bank-3 event handlers through stub 0:11CE -> bank-16 switch 16:B9E7: events 0/12 set bit0 (16:BA5D -> 16:BA94) and events 6/8/9 clear it (16:BABF/16:BAE1 -> 16:BB45 -> 16:BB48). Physical origin of the D8F9/D904/D8FA/D905 input bytes (hardware key/joystick path) remains open.",
     "entry_stub": "0:0F7C = 90 C0 98 02 0B A9; 0:0BA9 -> 0:500C selects bank 3; caller 0:F787",
     "common_step": "0:F4A1 clears D8F9 high nibble (90 D8 F9 E0 54 0F F0), calls 0:0FF4 -> 3:A98D case R7=0 -> D842 bit0, sets D8F9 low nibble 02 if R7==1 else 01, sets D904 high nibble 5",
     "state_machine": {
@@ -623,6 +638,61 @@
       "no_traversal": "events 6/9/10/11/12 -> 9:D595 RET",
       "page_table_D516": "9:9797 = FF 97 81 01 FF 97 75 06 FF 97 47 02 FF 97 4B 08 FF 97 5B 0D",
       "page1_rows": "9:9775 = 17 01 18 01 19 01 1A 01 1B 01 1C 01 (actions 23..28, flag 1)"
+    },
+    "d842_callers": {
+      "bank16_switch": {
+        "entry_stub": "0:11CE = 90 B9 E7 02 0C A0; selector 0:0CA0 (E5 52 54 1F 23 23 C0 E0 74 50 C0 E0 C0 82 C0 83 02 50 40) -> 0:5040 (78 10 MOV R0,#0x10) -> 0:507E sets XDATA FFFF; selects bank 16",
+        "address": "16:B9E7",
+        "bytes": "EF B4 09 00 40 03 02 BB 07 90 B9 F7 F8 28 28 73",
+        "table": "16:B9F7",
+        "entries": 9,
+        "rule": "R7 >= 9 -> 16:BB07 RET; 9-entry LJMP table at 16:B9F7",
+        "cases": {
+          "0": "16:BA5D -> 16:BA8B..BA97 calls 0:1300 with R7=0, R5=1 at 16:BA94 (sets D842 bit0)",
+          "1": "16:BB07 RET",
+          "2": "16:BA12 (no 0:1300)",
+          "3": "16:BAB0 (no 0:1300)",
+          "4": "16:BB07 RET",
+          "5": "16:BA2E (no 0:1300)",
+          "6": "16:BAE1 -> 16:BAE9 calls 16:BB45 -> 16:BB48 calls 0:1300 with R7=0, R5=0 (clears D842 bit0)",
+          "7": "16:BAF7 (no 0:1300)",
+          "8": "16:BABF -> 16:BACC calls 16:BB45 -> 16:BB48 calls 0:1300 with R7=0, R5=0 (clears D842 bit0)"
+        }
+      },
+      "bank3_callers_of_stub_11CE": {
+        "3:A5D2": "inside handler 3:A5A0 (events 0/1/2/5): R7=C500 event code; event 0 -> case 0 sets D842 bit0; event 1 -> case 1; event 2 -> case 2; event 5 -> case 5",
+        "3:A5F4": "inside handler 3:A5F2 (event 11): R7=5 -> case 5",
+        "3:A601": "inside handler 3:A5FF (event 10): R7=7, LJMP 0:11CE -> case 7",
+        "3:A621": "inside handler 3:A619 (event 12): R7=0 -> case 0 sets D842 bit0",
+        "3:A632": "helper reached from 3:A58A (event 6, R7=C500=6) and 3:A604 (event 9, R7=8); calls 0:11CE with current R7 -> case 6 / case 8 clear D842 bit0",
+        "3:A676": "inside helper 3:A671 reached from 3:A532 (event 7) and 3:A56C (event 3 or 8); R7=C500 event code"
+      },
+      "d842_bit0_writers_by_event": {
+        "set": {
+          "event_0": "3:C0C0 -> event 0 -> 3:A5A0 -> 0:11CE R7=0 -> 16:B9E7 case 0 -> 16:BA5D -> 16:BA94 R5=1",
+          "event_12": "3:C0D5 path -> event 12 -> 3:A619 -> 0:11CE R7=0 -> 16:B9E7 case 0 -> 16:BA5D -> 16:BA94 R5=1"
+        },
+        "clear": {
+          "event_6": "3:C12D -> event 6 -> 3:A58A -> 3:A632 -> 0:11CE R7=6 -> 16:B9E7 case 6 -> 16:BAE1 -> 16:BB45 -> 16:BB48 R5=0",
+          "event_8": "3:C13E -> event 8 -> 3:A56C -> 3:A671 -> 0:11CE R7=8 -> 16:B9E7 case 8 -> 16:BABF -> 16:BB45 -> 16:BB48 R5=0",
+          "event_9": "3:C14B -> event 9 -> 3:A604 (R7=8) -> 3:A632 -> 0:11CE R7=8 -> 16:B9E7 case 8 -> 16:BABF -> 16:BB45 -> 16:BB48 R5=0"
+        },
+        "no_d842_change": "events 1/2/3/5/7/10/11 reach bank-16 cases 1/2/3/5/7 or return; event 4 -> 3:A631 RET"
+      },
+      "input_conditions_read_by_3_C098": {
+        "event_0": "D8F9 low=2, high=1; 3:C0C0 lcall 3:FE7A (12 E6 6B B3 22 = lcall 3:E66B, CPL C; E66B carry = D8FA bit6); carry set -> R7=0 -> event 0",
+        "event_1": "same site; carry clear -> R7=1 -> event 1",
+        "event_12": "D8F9 low=2, high=2; at 3:C0D5 D904 low nibble==5 or D8FA bit6==1 -> clears D8FA bit6 (54 BF F0), R7=0x34, lcall 0:0E26 (7:F1F2), R7=0x0C -> event 12",
+        "event_11": "same low=2/high=2 path with D904 low!=5 and D8FA bit6==0; D8FA bit5==1 -> clears D8FA bit5 (54 DF F0), R7=0x0B -> event 11",
+        "low_2_high_2_other": "D904 low!=5, D8FA bit6==0, D8FA bit5==0 -> 3:C109 sets D8F9 high nibble 2, then 3:C17A sets low F; no event",
+        "low_2_high_0": "3:C0D1 R7=2 -> event 2",
+        "low_2_high_3": "3:C0CD R7=5 -> event 5",
+        "low_1": "3:C114 clears D8FA bit5; clears D905 bit3 (3:C121-3:C124 lcall 3:E68D writes D905 then returns D8F9 high nibble); high 0 -> event 3 (R7=3); high 1 -> no event; high 2 -> lcall 3:FDCE, carry clear clears D8FA bit6 and emits event 8 (R7=8), carry set sets D8FA bit6 and emits event 9 (R7=9); high 3 -> event 6 (R7=6)",
+        "low_1_after_events_3_6_8": "3:C143 lcall 3:C182 (event R7 then reads D8F9 low=1) -> 3:C146 ORL 0x10 -> D8F9 high nibble 1",
+        "low_3": "3:C152 clears D8FA bit5; 3:C156 lcall 3:E68D writes D8FA then returns D8F9 high nibble; only high==2 continues: lcall 3:F587; carry clear -> event 7 (R7=7), then 3:C177 ORL 0x30 -> D8F9 high nibble 3; carry set -> sets D8FA bit5 and emits event 10 (R7=0x0A)",
+        "low_F_or_other": "3:C17A sets D8F9 low nibble F and returns; no event"
+      },
+      "physical_input_limit": "No hardware key/joystick reader is proven here. The traced bank-16 sites are reached only from 3:A4F7 handlers, selected by event codes that 3:C098 derives from XDATA bytes D8F9/D904/D8FA/D905; the OSD loop 0:F77C calls 0:F4A1 and 3:C098 through 0:0F7C. The outer writers of D8F9 are 0:F4CE, 3:F35C, 4:B605, 4:CB2A, 4:D854, 7:A8F8; 0:510F ISR reads D8F9 high nibble 1/3 and calls bank-12 FD5E/FD73 without writing D8F9."
     },
     "limits": [
       "Traversal invokes 9:A14C/9:A1C0 during enumeration; it does not write D12D and does not prove a user selection.",

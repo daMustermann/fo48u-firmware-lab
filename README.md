@@ -118,6 +118,7 @@ With Python 3 and the original reference image available:
 
 ```bash
 python analysis/verify_facts.py
+python analysis/verify_emulation.py
 python analysis/verify_menu_patch.py
 python analysis/build_variant.py --verify
 python analysis/build_custom.py --verify

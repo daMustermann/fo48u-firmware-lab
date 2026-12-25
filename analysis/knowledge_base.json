@@ -54,17 +54,56 @@
     "D83C": {
       "role": "bank-4 selector loaded via 3:A98D/3:AA07"
     },
+    "FF20": {
+      "role": "path A DDC/I2C slave window base (FF20..FF2A); bit3 toggled by source-DDC helpers 0:E8A3/0:F840"
+    },
+    "FF22": {
+      "role": "path A control/selector; low 3 bits compared with FE86 low 3 bits at 13:E37C..E38A and decoded to 0..5 by 13:F29C"
+    },
+    "FF23": {
+      "role": "path A DDC/I2C slave address register; written 0x6E by 0:E5A2 (R7=1), 0x6A by 0:E5A2 (R7=0) and 0:E3B8; gate requires (FF23 & FE) == 6E at 13:E3B1"
+    },
     "FF24": {
-      "role": "path A hardware register (address compare 0x6E)"
+      "role": "path A DDC/I2C slave data register; first received byte read at 13:DD42 (seeded after 13:DD3C), also read by 7:BA6F"
     },
     "FF25": {
-      "role": "path A status register"
+      "role": "path A DDC/I2C slave data register; subsequent received bytes read at 13:DD7A, 13:E3A7, 0:AB39 and 7:BAB2"
+    },
+    "FF27": {
+      "role": "path A status register; bit1 signals FF24 byte, bit2 signals FF25 byte; handlers clear bits (13:E38F..E39C, 13:DD32..DD60, 7:BA5F)"
+    },
+    "FF28": {
+      "role": "path A window config; |= 06 in DDC mode (0:E5A2 R7=1), |= 16 in alternate mode (0:E5A2 R7=0, 0:E3B8)"
+    },
+    "FF29": {
+      "role": "path A status/control register; bit1 checked at 13:DD5C, bits 4/5 cleared by 0:AB31 and 7:BA52"
+    },
+    "FF2A": {
+      "role": "path A window control; bit6 set by 0:AB31, bit5 cleared by 0:44AB/0:45D6, bits 4/7 set in alternate mode (0:E3B8/0:E5A2 R7=0)"
+    },
+    "FE86": {
+      "role": "path B control/selector; low 3 bits compared with FF22 at 13:E37C..E38A and decoded to 0..5 by 13:EFED"
+    },
+    "FE87": {
+      "role": "path B DDC/I2C slave address register; written 0x6E by 0:E5A2 (R7=1), 0x3C by 0:E5A2 (R7=0) and 0:E3B8; gate requires (FE87 & FE) == 6E at 13:EAFA"
     },
     "FE88": {
-      "role": "path B buffer base seed"
+      "role": "path B DDC/I2C slave data register; first received byte read at 13:DE7B"
     },
     "FE89": {
-      "role": "path B subsequent byte source"
+      "role": "path B DDC/I2C slave data register; subsequent received bytes read at 13:DEB3 and 13:EAF0"
+    },
+    "FE8B": {
+      "role": "path B status register; bit1 gates first byte, bit2 gates next byte at 13:DE6E..DE90 and 13:EAD8..EAE6"
+    },
+    "FE8C": {
+      "role": "path B window config; |= 06 in DDC mode, &= E0 in alternate mode (0:E5A2)"
+    },
+    "FE8D": {
+      "role": "path B status/control register; bit1 checked at 13:DE9A and 13:EACE"
+    },
+    "FE8E": {
+      "role": "path B window control; bit6/bit7 written by 13:DE63 driver/0:E3B8"
     },
     "C9C2_C9C5": {
       "role": "receive selection params saved at 13:DD24"
@@ -83,13 +122,77 @@
     },
     "CFDE": {
       "role": "operand/index used in command handlers"
+    },
+    "D8F9": {
+      "role": "key/OSD event handshake byte. High nibble selects path (0/1/2/3); low nibble selects phase (0/1/3/F). Only firmware high-nibble write is 3:C109 (forces 0x20); no direct writer sets high nibble 1 or 3.",
+      "direct_writers": [
+        "0:F4C2 (clear high nibble)",
+        "0:F4CE (set low 1/2)",
+        "3:C109 (force high 2)",
+        "3:C17A (set low F)",
+        "3:F35C",
+        "4:B605",
+        "4:CB2A",
+        "4:D854",
+        "7:A8F8"
+      ],
+      "readers": [
+        "0:510F ISR (high nibble 1/3)",
+        "3:C098",
+        "3:E68E",
+        "3:EAD5",
+        "3:EAFC",
+        "3:F35C",
+        "4:8E67",
+        "7:ECF0"
+      ]
+    },
+    "D8FA": {
+      "role": "key/OSD handshake byte tested/modified by bank-3 state machine (bits 5/6); read by 3:E66B, 3:EAE1, 3:F346 and 7:ED02"
+    },
+    "D904": {
+      "role": "status byte; high nibble set to 5 at 0:F4E9; low nibble compared to 5 at 3:C0D5"
+    },
+    "D905": {
+      "role": "event state bits; bank-3 C114 clears bit 3; low bits select events 3/6/8/9"
+    },
+    "C500": {
+      "role": "menu event code written by 3:A4F7; also heavily reused by other routines (not exclusively menu state)"
+    },
+    "C501_C504": {
+      "role": "menu traversal state; C501 event code, C502 row index, C503 page index, C504 event==2 flag"
     }
+  },
+  "ddc_slave_interfaces": {
+    "summary": "FF20..FF2A (path A) and FE80..FE8E (path B) are two DDC/I2C slave register windows. Address registers FF23/FE87 hold the 8-bit I2C slave address 0x6E (7-bit 0x37, DDC/CI); both receiver gates mask the low bit and require 0x6E. Host Sidekick frames target I2C slave 0x6E through the Realtek HID bridge (analysis/sidekick-protocol.md). Which physical link (video-input DDC line vs USB HID bridge) feeds each window is not proven by these bytes.",
+    "path_a_window": "FF20..FF2A: FF23 address, FF24/FF25 receive data, FF26 write, FF27 status, FF28 config, FF29 status, FF2A control; serviced by common code 0:3E86..0:4FF9, bank 7 at 7:BA52, and bank 13 at 13:E373/13:DD24",
+    "path_b_window": "FE80..FE8E: FE87 address, FE88/FE89 receive data, FE8A, FE8B status, FE8C config, FE8D status, FE8E control; receive driver 13:DE63 via 13:EACE",
+    "other_windows": "FE93..FE9C (FE94 selector, FE95 written 0x3C) and FEA2..FEAB (FEA3 selector, FEA4 written 0x3C) share the selector/control pattern; their physical function is not established",
+    "mode_control": {
+      "normal_ddc": "0:E5A2 with R7=1 (via common stub 0:1480): clears IRAM 0x27.5, writes FF23=0x6E and FE87=0x6E, sets FF28/FE8C |= 0x06. Called from the common engine at 0:4515 for D617 case 0x71.",
+      "alternate": "0:E5A2 with R7=0 writes FF23=0x6A and FE87=FE95=FEA4=0x3C, sets FF28 |= 0x16, clears FE8C/FE9A/FEA9 bits 0-4, and sets FE86/FE94/FEA3 low 3 bits to 7; called at 10:F835..F83D (after 0:000E SETB 0x27.5) for the CFD8==0x71 / CFDA 0x77 or 0xAA path. Boot init 0:E3B8 (called from 0:E74B) also writes the alternate values.",
+      "irq_routing": "INT1 (0:520B) calls 13:D4EC and 13:FD57; 13:FD57 sets carry iff 14:FE67 returns R7=1 (D183 bit2=1) and IRAM 0x27.5==0 (0:001E reads bit 0x3D). Carry set calls 13:E373 + 13:EACE (path A and path B receivers); carry clear calls 7:BA52 (path A window handler)."
+    },
+    "open": "Which physical DDC/I2C link feeds FF20..FF2A vs FE80..FE8E; role of FE93..FE9C and FEA2..FEAB; live state of D183 bit2 and IRAM 0x27.5"
   },
   "functions": {
     "13:CAA8": "APCS threshold compare (4 h)",
     "13:CAD3": "AOCS threshold (1500 h divisor)",
     "13:CB1A": "TSS threshold (36 h)",
     "13:E3B1": "path A receive entry (FF23/FE compare)",
+    "0:E5A2": "DDC/I2C slave address mode setter: R7=1 sets FF23/FE87=0x6E and clears IRAM 0x27.5; R7=0 sets FF23=0x6A and FE87=FE95=FEA4=0x3C",
+    "0:E3B8": "boot init of alternate slave addresses (FF23=0x6A, FE87=FE95=FEA4=0x3C); called from 0:E74B",
+    "0:1480": "common stub -> 0:E5A2 (MOV DPTR,#E5A2; LJMP 0:0B70)",
+    "0:0B70": "cross-bank call helper; LJMP 0:5000 selects bank 0",
+    "0:4515": "common engine D617 case 0x71: R7=1; LCALL 0:1480",
+    "0:000E": "SETB 0x3D (IRAM 0x27.5)",
+    "0:001E": "returns IRAM bit 0x27.5 in R7 via MOV C,0x3D; RLC A",
+    "14:FE67": "returns R7=1 iff D183 bit2 is set (RRC/RRC; ANL 3F; bit0 test)",
+    "13:FD57": "sets carry iff 14:FE67 returns R7=1 and IRAM 0x27.5==0; selects bank-13 receiver pair vs 7:BA52",
+    "13:E373": "INT1-called path A state handler; compares (FE86&7) with (FF22&7), then FF23==0x6E gate and 13:DD24",
+    "13:EACE": "INT1-called path B handler; checks FE8D/FE8B then FE87==0x6E gate and 13:DE63",
+    "0:520B": "INT1 ISR: saves FFF4, calls 13:D4EC and 13:FD57; carry set calls 13:E373 + 13:EACE, else 7:BA52; restores FFF4",
+    "10:F83A": "CFD8==0x71 / CFDA 0x77 or 0xAA path calls 0:000E then 0:1480 with R7=0 (alternate slave mode)",
     "13:E3BB": "path A buffer selection (CFD8 vs CEE1)",
     "13:DD24": "save selection params to C9C2..C9C5",
     "13:DD7A": "path A receive driver (FF25)",
@@ -139,7 +242,7 @@
     "13:DEF2": "03 compare (path B)",
     "13:DDBE": "path A return R7=1",
     "13:DEFA": "path B return R7=1",
-    "13:F8CE": "forces R7=0x16",
+    "13:F8CE": "reads low 3 bits of FE86/FE94/FEA3/FF22 for R7=1..4 into R6, then returns R7=0x16",
     "13:F4B0": "conditional XDATA write (R7&7==0)",
     "13:DD3C": "seeds receiver from FF24",
     "13:EF23": "computes (byte & 0x7F)+3",
@@ -148,7 +251,19 @@
     "7:B226": "buffer handoff (CFDB..CFDE -> CF84..CF87)",
     "18:D6B2": "D183 bit check",
     "18:D6BE": "CFD2 zero bypass",
-    "18:D6D3": "DDC/CI-like command family (01 03 07 0C F3)"
+    "18:D6D3": "DDC/CI-like command family (01 03 07 0C F3)",
+    "0:F4A1": "common step; clears D8F9 high nibble, sets low nibble 1/2, sets D904 high nibble 5",
+    "0:F77C": "common polling loop: LCALL F4A1, then bank-3 C098 via stub 0:0F7C",
+    "0:0F7C": "common stub -> 3:C098 (MOV DPTR,#C098; LJMP 0BA9)",
+    "0:0BA9": "cross-bank call helper; LJMP 0:500C selects bank 3",
+    "3:C098": "reads D8F9 low nibble and D8FA/D904/D905; emits event codes 0..12 to 3:A4F7",
+    "3:A4F7": "stores event code R7 to C500; codes >= 0x0D return; 13-entry LJMP table at 3:A50B",
+    "3:A50B": "bank-3 event jump table (13 entries, event codes 0..12)",
+    "3:A631": "event-code 4 handler; RET (no bank-9 call)",
+    "3:EDA1": "fixed R7=4 call to 9:D45C via LJMP 0:1198",
+    "9:D483": "event-code 4 path in 9:D45C; sets D90F/D8FB bits, returns without traversal",
+    "12:650D": "CFDA=03/CFDC=55 handler; CFDD guard chain returns at 12:68D4 without C500/D8F9 write",
+    "12:341E": "callee of 12:650D body (unreachable in stock for any CFDD)"
   },
   "trampolines": {
     "0:2DB2": {
@@ -164,6 +279,24 @@
     },
     "0:507E": {
       "role": "writes bank selector to XDATA FFFF"
+    },
+    "0:0F7C": {
+      "target": "3:C098",
+      "bytes": "90 C0 98 02 0B A9",
+      "selector": "0:0BA9 -> 0:500C (bank 3)",
+      "caller": "0:F787"
+    },
+    "0:1198": {
+      "target": "9:D45C",
+      "bytes": "90 D4 5C 02 0C 1B",
+      "selector": "0:0C1B -> 0:5024 (bank 9)",
+      "callers": [
+        "3:A560 (LCALL)",
+        "3:A57D (LCALL)",
+        "3:A5AA (LCALL)",
+        "3:A59D (LJMP)",
+        "3:EDA1 (LJMP, R7=4)"
+      ]
     }
   },
   "command_table": {
@@ -177,6 +310,10 @@
     "82": {
       "handler": "12:68B9",
       "request": "D12D |= 02 if CFDE == 2"
+    },
+    "55": {
+      "handler": "12:650D",
+      "note": "reads CFDD; guard chain always reaches 12:68D4 (SETB C; RET); no C500 or D8F9 write"
     }
   },
   "panel_protection": {
@@ -194,10 +331,12 @@
     }
   },
   "open_questions": [
-    "Physical transport origin of FF24/FF25/FE88/FE89 and inbound framing",
+    "Which physical DDC/I2C link (video-input DDC vs USB HID bridge) feeds FF20..FF2A and which feeds FE80..FE8E; both windows are configured at I2C slave address 0x6E",
+    "Physical role of the FE93..FE9C and FEA2..FEAB selector windows",
+    "Inbound framing/acceptance details beyond the byte-verified length gate",
     "Runtime value and origin of D180/C68A/D8FE",
     "Whether any external command reaches bank-12 command handlers",
-    "Joystick/event origin for menu actions 23/24 (unreachable via E057)",
+    "Physical source of D8F9 high nibble 1/3 that feeds 3:C098 -> 3:A4F7 -> 9:D45C; no direct firmware writer found",
     "End-to-end validation/checksum of receive frames (none inbound)",
     "Whether bank-19 0x80A4 path (C501==0x20) connects to external USB"
   ],
@@ -431,6 +570,52 @@
       "verdict": "FAIL for flashing: physical selection, end-to-end patched transport, cave ownership, global stack, boot checks and recovery remain open",
       "standard_code_labels_source": "https://www.ddcutil.com/vcpinfo_output/"
     }
+  },
+  "menu_event_chain": {
+    "summary": "Bank-3 state machine 3:C098 -> 3:A4F7 -> 9:D45C reaches bank-9 action rows 23/24 during traversal; physical source of D8F9 high nibble 1/3 remains open.",
+    "entry_stub": "0:0F7C = 90 C0 98 02 0B A9; 0:0BA9 -> 0:500C selects bank 3; caller 0:F787",
+    "common_step": "0:F4A1 clears D8F9 high nibble (90 D8 F9 E0 54 0F F0), calls 0:0FF4, sets D8F9 low nibble 02 if R7==1 else 01, sets D904 high nibble 5",
+    "state_machine": {
+      "address": "3:C098",
+      "inputs": [
+        "D8F9 low nibble",
+        "D8FA",
+        "D904",
+        "D905"
+      ],
+      "event_sources": {
+        "D8F9_low_1": "events 3/6/8/9 from D905 bits after clearing bit 3",
+        "D8F9_low_3": "events 7/10 from D8FA after clearing bit 5",
+        "D8F9_low_0_high_0": "event 2",
+        "D8F9_low_0_high_1": "event 0 or 1 via 3:FE7A carry",
+        "D8F9_low_0_high_2": "event 11/12 or no event via D904 and D8FA",
+        "D8F9_low_0_high_3": "event 5",
+        "other": "no event; 3:C109 sets high nibble 2; 3:C17A sets low nibble F"
+      }
+    },
+    "event_dispatch": {
+      "address": "3:A4F7",
+      "bytes": "90 C5 00 EF F0 B4 0D 00 40 03 02 A6 31 90 A5 0B F8 28 28 73",
+      "table": "3:A50B",
+      "entries": 13,
+      "rule": "C500 = R7; R7 >= 13 returns; otherwise jump table indexed by event code",
+      "code_4": "3:A631 RET"
+    },
+    "bank9_routing": {
+      "entry": "9:D45C",
+      "traversal_all_rows": "events 0/1/2/5 -> 9:D516",
+      "traversal_flag1_rows": "events 3/7/8 -> 9:D4A0",
+      "event_4": "9:D483 sets D90F/D8FB bits, no traversal",
+      "no_traversal": "events 6/9/10/11/12 -> 9:D595 RET",
+      "page_table_D516": "9:9797 = FF 97 81 01 FF 97 75 06 FF 97 47 02 FF 97 4B 08 FF 97 5B 0D",
+      "page1_rows": "9:9775 = 17 01 18 01 19 01 1A 01 1B 01 1C 01 (actions 23..28, flag 1)"
+    },
+    "limits": [
+      "Traversal invokes 9:A14C/9:A1C0 during enumeration; it does not write D12D and does not prove a user selection.",
+      "No direct firmware writer sets D8F9 high nibble 1 or 3; hardware or indirect source is open.",
+      "0:510F ISR reads D8F9 high nibble 1/3 and calls bank-12 FD5E/FD73, but does not write D8F9.",
+      "CFDA=03 command 0x55 handler 12:650D has no reachable C500/D8F9 write."
+    ]
   },
   "host_update_stack": {
     "evidence": "analysis/host-update-stack.md",

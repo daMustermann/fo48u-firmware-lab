@@ -35,7 +35,7 @@ Stock F08 bank 12 maps incoming command codes `80` and `82` to `12:68A9` and `12
 
 The Sidekick reference frames have **eight bytes** each, exactly matching the stock bank-13 candidate receive-length rule `(frame[1] & 0x7F) + 3` for byte `85`. **If** the frame arrives intact with its first byte at `CFD8`, offsets `2..6` would populate the five downstream fields `CFDA..CFDE` as `03 E0 80 00 02` (APCS), or `03 E0 82 00 02` (AOCS). This is a **conditional buffer-placement match**, not an observed receive event. Firmware bytes further establish the `E0` path through the bank-13 predicate, the bank-7 `CFDA=03` carry-clear return, and bank-12's `80`/`82` dispatch and `CFDE=02` guard. The exact candidate control-flow anchors and reference-frame XOR are reproducible with `python -B analysis/verify_facts.py`.
 
-The physical USB bridge → `FF24/FF25` or `FE88/FE89` mapping, incoming checksum acceptance, relevant live state and successful panel compensation remain unverified.
+The firmware `FF23`/`FE87` address registers are set to I²C slave `0x6E` in DDC mode, which matches the host `0x6E` target. Which of the two firmware slave windows (`FF24/FF25` or `FE88/FE89`) is fed by the physical USB bridge, incoming checksum acceptance, relevant live state and successful panel compensation remain unverified.
 
 Research remains confined to official application inspection, offline firmware audits and passive observations. See [firmware anatomy](README.md) and [current status](../STATUS.md).
 
